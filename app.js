@@ -5,7 +5,7 @@
 const CFG = window.SRAO_CONFIG || {};
 const API = CFG.API_URL || "";
 const TZ = "Asia/Manila";
-const MAX_WISHES = 5, MAX_PHOTOS = 3, AVATARS = 20;
+const MAX_WISHES = 10, MAX_PHOTOS = 3, AVATARS = 20;
 const MARK = "assets/mark.png", POSTER = "assets/poster.jpg", SLIDE_MS = 3000;
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
@@ -292,15 +292,22 @@ function viewProfile() {
     h("span", { class: "hint", text: "This is how you appear on the Wish Wall and to whoever spins you." }), pick));
 
   const rows = h("div", { style: "display:grid;gap:8px" });
-  const drawRows = () => rows.replaceChildren(...d.wishes.map((w, i) => h("div", { class: "wish-row" },
+  const wishHint = h("span", { class: "hint" });
+  const addWishBtn = h("button", { class: "btn", onclick: () => { if (d.wishes.length >= MAX_WISHES) return toast("You can list up to " + MAX_WISHES + " wishes."); d.wishes.push({ text: "", link: "" }); drawRows(); rows.querySelector("#w" + (d.wishes.length - 1)).focus(); } }, "+ Add a wish");
+  const syncWishUi = () => {
+    wishHint.textContent = d.wishes.length + " of " + MAX_WISHES + " · Edit, add or remove gift ideas any time. Add a shop link if you have one.";
+    addWishBtn.disabled = d.wishes.length >= MAX_WISHES;
+    addWishBtn.textContent = d.wishes.length >= MAX_WISHES ? "List is full (" + MAX_WISHES + " of " + MAX_WISHES + ")" : "+ Add a wish";
+  };
+  const drawRows = () => { syncWishUi(); rows.replaceChildren(...d.wishes.map((w, i) => h("div", { class: "wish-row" },
     h("span", { class: "n", text: String(i + 1) }),
     h("input", { type: "text", id: "w" + i, "aria-label": "Wish " + (i + 1), value: w.text, maxlength: "120", placeholder: i === 0 ? "e.g. Tumbler (any pastel color)" : "Another wish", oninput: e => { w.text = e.target.value; mark(); } }),
     h("input", { type: "url", class: "link", id: "wl" + i, "aria-label": "Link for wish " + (i + 1), value: w.link || "", maxlength: "300", placeholder: "Link (optional)", oninput: e => { w.link = e.target.value.trim(); mark(); } }),
-    h("button", { class: "btn icon danger", title: "Remove wish", "aria-label": "Remove wish " + (i + 1), onclick: () => { d.wishes.splice(i, 1); mark(); drawRows(); } }, "✕"))));
+    h("button", { class: "btn icon danger", title: "Remove wish", "aria-label": "Remove wish " + (i + 1), onclick: () => { d.wishes.splice(i, 1); mark(); drawRows(); } }, "✕")))); };
   drawRows();
   panel.append(h("div", { class: "field" }, h("span", { class: "legend" }, "Wish list"),
-    h("span", { class: "hint", text: "Up to " + MAX_WISHES + " gift ideas. Add a shop link if you have one." }), rows,
-    h("div", null, h("button", { class: "btn", onclick: () => { if (d.wishes.length >= MAX_WISHES) return toast("You can list up to " + MAX_WISHES + " wishes."); d.wishes.push({ text: "", link: "" }); drawRows(); rows.querySelector("#w" + (d.wishes.length - 1)).focus(); } }, "+ Add a wish"))));
+    wishHint, rows,
+    h("div", null, addWishBtn)));
   panel.append(h("div", { class: "field" }, h("label", { for: "fClue" }, "Your clue: who are you?"),
     h("textarea", { id: "fClue", maxlength: "200", placeholder: "e.g. I'm always the first one in the office and I never skip my 3 pm coffee.", oninput: e => { d.clue = e.target.value; mark(); } }, d.clue || ""),
     h("span", { class: "hint", text: "Whoever spins you sees only your alias and this clue. Make it fun to guess, but not too easy!" })));
@@ -689,14 +696,13 @@ function viewSwapAdmin(A) {
 function viewWall() {
   const ids = S.order.slice().sort((a, b) => (S.participants[a].alias || "").localeCompare(S.participants[b].alias || ""));
   const panel = h("section", { class: "panel" }, h("div", { class: "panel-head" },
-    h("div", null, h("h2", { text: "Wish Wall" }), h("p", { class: "sub", text: "Who's in, and how many wishes each person listed. Wish lists are private: you'll see the full list of the person you land on when you Spin the Wheel." }))));
+    h("div", null, h("h2", { text: "Wish Wall" }), h("p", { class: "sub", text: "Everyone who's in the exchange. Wish lists are private: you'll see the full list of the person you land on when you Spin the Wheel." }))));
   if (!ids.length) { panel.append(h("p", { class: "empty", text: "No one has joined yet. Be the first!" })); return panel; }
   panel.append(h("div", { class: "cards" }, ids.map(id => { const p = S.participants[id];
     return h("article", { class: "person " + (p.gender === "F" ? "f" : "") },
       h("div", { class: "row" }, avatarEl(p.avatar, 56, p.alias + "'s avatar"), h("span", { class: "alias", text: p.alias }), h("span", { class: "spacer" }), h("span", { class: "tag " + (p.gender === "F" ? "f" : ""), text: roleOf(p.gender) })),
       S.me && id === S.me.id ? h("span", { class: "hint", text: "This is you" }) : null,
-      h("div", { class: "wish-count" }, h("b", { text: String(p.wishCount || 0) }), h("span", { text: (p.wishCount === 1 ? "wish" : "wishes") + " on the list" })),
-      h("span", { class: "hint", text: S.myPick === id ? "🎁 You picked them. See their full list in Spin the Wheel." : "🔒 List visible only to whoever spins them" })); })));
+      h("span", { class: "hint", text: S.myPick === id ? "🎁 You picked them. See their full list in Spin the Wheel." : "🔒 Wish list is private" })); })));
   return panel;
 }
 
